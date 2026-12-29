@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Water Tank</title>
+<style>
+:root{--ink:#12303a;--muted:#5b747c;--paper:#f3f7f6;--card:#fff;--line:#d5e2e0;--water:#1f7a8c;--water2:#5bb3c4;
+--ok:#2e7d5b;--warn:#c77d0a;--bad:#b3261e;--tank:#9db8bd}
+@media (prefers-color-scheme:dark){:root{--ink:#e3f0f0;--muted:#8fa9b0;--paper:#0f1d22;--card:#15282e;--line:#254049;--water:#3aa0b5;--water2:#6cc4d4;--tank:#4c6e76}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.4rem;margin:0}
+h2{font-size:1rem;margin:0 0 10px}
+.pill{padding:3px 12px;border-radius:99px;font-size:.85rem;border:1px solid var(--line);background:var(--card)}
+.pill.on{color:var(--ok);border-color:var(--ok)} .pill.off{color:var(--bad);border-color:var(--bad)}
+.banner{margin:16px 0;padding:12px 16px;border-radius:10px;border-left:6px solid var(--ok);background:var(--card);font-weight:600}
+.banner.warn{border-color:var(--warn)} .banner.bad{border-color:var(--bad)}
+.banner small{display:block;font-weight:400;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+svg{width:100%;height:auto;display:block}
+.tl{fill:var(--ink);font:600 15px system-ui,sans-serif} .ts{fill:var(--muted);font:13px system-ui,sans-serif}
+.big{font:700 22px system-ui,sans-serif;fill:var(--ink)}
+.flow{stroke:var(--water2);stroke-width:5;fill:none;stroke-dasharray:10 10}
+.flow.run{animation:dash .8s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-20}}
+@media(prefers-reduced-motion:reduce){.flow.run{animation:none}}
+.water{transition:y .6s,height .6s}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.85rem}
+ul{list-style:none;margin:0;padding:0} li{padding:8px 0;border-top:1px solid var(--line);font-size:.92rem}
+li:first-child{border-top:0} li time{color:var(--muted);display:block;font-size:.8rem}
+.empty{color:var(--muted)}
+.legend{display:flex;gap:16px;font-size:.85rem;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Home water tanks</h1>
+  <span id="conn" class="pill off">Waiting for device</span>
+</header>
+
+<div id="banner" class="banner">Waiting for the first reading
+  <small>Start the Wokwi simulation to see live data.</small></div>
+
+<div class="grid">
+  <section class="card" aria-label="Tank levels">
+    <svg viewBox="0 0 380 400" role="img" aria-label="Roof tank above underground tank, connected by a pump">
+      <defs>
+        <clipPath id="clipR"><rect x="40" y="30" width="170" height="120" rx="8"/></clipPath>
+        <clipPath id="clipG"><rect x="40" y="250" width="170" height="120" rx="8"/></clipPath>
+      </defs>
+      <!-- pipe from underground tank up to roof tank -->
+      <path d="M210 330 H300 V90 H210" class="flow" id="flow" style="stroke:var(--line);animation:none"/>
+      <path d="M210 330 H300 V90 H210" class="flow" id="flowAnim"/>
+      <circle cx="300" cy="210" r="26" fill="var(--card)" stroke="var(--tank)" stroke-width="3" id="pumpC"/>
+      <text x="300" y="215" text-anchor="middle" class="tl" id="pumpT">OFF</text>
+      <text x="300" y="256" text-anchor="middle" class="ts">Pump</text>
+
+      <!-- roof tank -->
+      <rect x="40" y="30" width="170" height="120" rx="8" fill="none" stroke="var(--tank)" stroke-width="3"/>
+      <rect id="wR" class="water" x="40" y="150" width="170" height="0" fill="var(--water)" clip-path="url(#clipR)" opacity=".85"/>
+      <text x="125" y="22" text-anchor="middle" class="tl">Roof tank</text>
+      <text x="125" y="98" text-anchor="middle" class="big" id="vR">--</text>
+      <!-- underground tank -->
+      <rect x="40" y="250" width="170" height="120" rx="8" fill="none" stroke="var(--tank)" stroke-width="3"/>
+      <rect id="wG" class="water" x="40" y="370" width="170" height="0" fill="var(--water)" clip-path="url(#clipG)" opacity=".85"/>
+      <text x="125" y="242" text-anchor="middle" class="tl">Underground tank</text>
+      <text x="125" y="318" text-anchor="middle" class="big" id="vG">--</text>
+      <text x="125" y="392" text-anchor="middle" class="ts" id="seen">&nbsp;</text>
+    </svg>
+  </section>
+
+  <div style="display:grid;gap:16px;align-content:start">
+    <section class="card"><h2>Summary</h2>
+      <div class="stats">
+        <div class="stat"><b id="sN">0</b><span>Readings stored</span></div>
+        <div class="stat"><b id="sPump">--</b><span>Time pump was on</span></div>
+        <div class="stat"><b id="sRoof">--</b><span>Average roof level</span></div>
+        <div class="stat"><b id="sGnd">--</b><span>Average underground level</span></div>
+      </div>
+    </section>
+    <section class="card"><h2>Alerts</h2><ul id="alerts"><li class="empty">No alerts yet.</li></ul></section>
+  </div>
+</div>
+
+<section class="card" style="margin-top:16px"><h2>Level history</h2>
+  <svg id="chart" viewBox="0 0 700 220" preserveAspectRatio="none" style="height:220px"></svg>
+  <div class="legend"><span><i style="background:var(--water)"></i>Roof tank</span>
+  <span><i style="background:var(--warn)"></i>Underground tank</span></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const MSG={SOURCE_EMPTY:["Underground tank is empty","The pump is locked out until it refills above 20%."],
+           SENSOR_FAULT:["Sensor fault","The pump has stopped. Check the tank sensors."]};
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+const pct=v=>v<0?"n/a":v+"%";
+const clock=ts=>new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+function setTank(rectId,txtId,v,top,h){
+  const lv=Math.max(0,v), hh=h*lv/100;
+  const r=$(rectId); r.setAttribute("height",hh); r.setAttribute("y",top+h-hh);
+  $(txtId).textContent=pct(v);
+}
+function renderLatest(d){
+  const age=(Date.now()-new Date(d.ts))/1000, live=age<20;
+  $("conn").textContent=live?"Device online":"Device offline"; $("conn").className="pill "+(live?"on":"off");
+  setTank("wR","vR",d.roof,30,120); setTank("wG","vG",d.ground,250,120);
+  $("pumpT").textContent=d.pump?"ON":"OFF";
+  $("pumpC").setAttribute("stroke",d.pump?"var(--ok)":"var(--tank)");
+  $("flowAnim").classList.toggle("run",d.pump); $("flowAnim").style.opacity=d.pump?1:0;
+  $("seen").textContent="Last reading "+clock(d.ts);
+  const b=$("banner");
+  if(MSG[d.status]){b.className="banner "+(d.status==="SENSOR_FAULT"?"bad":"warn");
+    b.innerHTML=MSG[d.status][0]+"<small>"+MSG[d.status][1]+"</small>";}
+  else{b.className="banner";b.innerHTML=d.pump?"Filling the roof tank<small>Pump is running.</small>"
+    :"All good<small>Pump is off and both tanks are within range.</small>";}
+}
+function renderStats(s){
+  $("sN").textContent=s.n; $("sPump").textContent=s.n?s.pump_on_pct+"%":"--";
+  $("sRoof").textContent=s.n?s.avg_roof+"%":"--"; $("sGnd").textContent=s.n?s.avg_ground+"%":"--";
+}
+function renderAlerts(a){
+  $("alerts").innerHTML=a.length?a.map(x=>`<li>${(MSG[x.alert]||[x.alert])[0]}<time>${clock(x.ts)} - roof ${pct(x.roof)}, underground ${pct(x.ground)}</time></li>`).join("")
+    :'<li class="empty">No alerts yet.</li>';
+}
+function line(data,key,color){
+  const n=data.length; if(n<2) return "";
+  let d="",pen=false;
+  data.forEach((r,i)=>{ if(r[key]<0){pen=false;return}
+    d+=(pen?"L":"M")+(i/(n-1)*700).toFixed(1)+" "+(210-r[key]*2).toFixed(1)+" "; pen=true;});
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+}
+function renderChart(data){
+  let g=""; [0,25,50,75,100].forEach(v=>{g+=`<line x1="0" x2="700" y1="${210-v*2}" y2="${210-v*2}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`});
+  $("chart").innerHTML=g+line(data,"roof","var(--water)")+line(data,"ground","var(--warn)");
+}
+async function refresh(){
+  try{
+    const [l,h,a,s]=await Promise.all([get("/api/latest"),get("/api/readings?limit=60"),get("/api/alerts?limit=8"),get("/api/stats")]);
+    renderLatest(l);renderChart(h);renderAlerts(a);renderStats(s);
+  }catch(e){ $("conn").textContent="Waiting for device"; $("conn").className="pill off"; }
+}
+refresh(); setInterval(refresh,2000);
+</script>
+</body>
+</html>
